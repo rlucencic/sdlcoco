@@ -21,3 +21,11 @@ uint32_t rom_store_size(rom_id_t id);
 
 /* The whole ROM into buf; false if there's none */
 bool rom_store_load(rom_id_t id, uint8_t *buf);
+
+/* The ROM was read from a file in the data folder (the boards: from the SD
+ * card, not the flash; on the Pi every ROM is a file)
+ */
+bool rom_store_from_sd(rom_id_t id);
+
+/* `name` is one of the ROMs' files (in roms/, beside the cartridges) */
+bool rom_store_is_rom(const char *name);

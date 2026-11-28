@@ -21,7 +21,7 @@ endif()
 add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/../sdlemu" sdlemu)
 
 # The core and its parts' folders (cpu, gime, vdg, ...), not its host build
-file(GLOB COCO_SOURCES "${ESP32COCO_DIR}/components/coco/*.c" "${ESP32COCO_DIR}/components/coco/*/*.c")
+file(GLOB COCO_SOURCES CONFIGURE_DEPENDS "${ESP32COCO_DIR}/components/coco/*.c" "${ESP32COCO_DIR}/components/coco/*/*.c")
 list(FILTER COCO_SOURCES EXCLUDE REGEX "/host/")
 add_executable(sdlcoco
     src/main.c

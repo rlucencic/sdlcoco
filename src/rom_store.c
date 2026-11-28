@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include "emu/emu.h"
 #include "rom_store.h"
 
@@ -58,4 +59,19 @@ bool rom_store_load(rom_id_t id, uint8_t *buf)
         return true;
     }
     return false;
+}
+
+bool rom_store_is_rom(const char *name)
+{
+    for (int i = 0; i < ROM_COUNT; i++) {
+        if (strcasecmp(name, roms[i].name) == 0 || (roms[i].other && strcasecmp(name, roms[i].other) == 0)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool rom_store_from_sd(rom_id_t id)
+{
+    return id < ROM_COUNT && s_found[id] != NULL;
 }

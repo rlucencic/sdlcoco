@@ -114,7 +114,9 @@ static void screen_mode(emu_screen_t *mode)
  * toggle); Ctrl and Alt are the CoCo 3's CTRL and ALT, F1 and F2 its F1 and
  * F2. F5 is the reset button. The numeric keypad is the joystick (8 4 6 2
  * and the diagonals, 0 or 5 the button); F11 switches between the right and
- * the left one.
+ * the left one. Gamepads (the runtime's): pad 0 is that joystick too, its
+ * stick's position while it's off centre, pad 1 the other one (A the
+ * button, B the second).
  */
 typedef struct {
     int8_t key;                 /* CoCo key, -1 none */
@@ -169,22 +171,64 @@ static void release(uint8_t usage)
     }
 }
 
-/* ---- Joystick: the keypad, the mouse, the touchpad ---- */
+/* ---- Joystick: the keypad, the mouse, the touchpad, gamepads ---- */
 
 static uint8_t s_pad;                   /* keypad: 1 up 2 down 4 left 8 right 16 button */
 static int s_mouse_x = 32, s_mouse_y = 32;
 static uint8_t s_mouse_buttons;
+static emu_pad_t s_gamepads[EMU_PADS];
 
-static void joystick_update(void)
+/* A gamepad's stick (-32767 .. 32767) as the CoCo's 0-63 */
+static int pad_position(int v)
+{
+    int p = 32 + v * 32 / 32767;
+    return p > 63 ? 63 : p < 0 ? 0 : p;
+}
+
+static uint8_t pad_buttons(const emu_pad_t *p)
+{
+    return (uint8_t)((p->buttons & EMU_PAD_FIRE ? 1 : 0) | (p->buttons & EMU_PAD_FIRE2 ? 2 : 0));
+}
+
+/* The joystick F11 chose: the keypad's directions at the ends, else a
+ * gamepad's stick off centre (any but pad 1), else the mouse's position
+ */
+static void joystick_main(int *px, int *py, uint8_t *pb)
 {
     int x = s_mouse_x, y = s_mouse_y;
+    uint8_t b = (uint8_t)((s_mouse_buttons & 1) | ((s_mouse_buttons >> 1) & 1) << 1 | ((s_pad & 0x10) ? 1 : 0));
+    for (int i = 0; i < EMU_PADS; i++) {
+        if (i != 1) {
+            if (s_gamepads[i].x || s_gamepads[i].y) {
+                x = pad_position(s_gamepads[i].x);
+                y = pad_position(s_gamepads[i].y);
+            }
+            b |= pad_buttons(&s_gamepads[i]);
+        }
+    }
     if (s_pad & 0x04) x = 0;
     if (s_pad & 0x08) x = 63;
     if (s_pad & 0x01) y = 0;
     if (s_pad & 0x02) y = 63;
-    uint8_t b = (uint8_t)((s_mouse_buttons & 1) | ((s_mouse_buttons >> 1) & 1) << 1 | ((s_pad & 0x10) ? 1 : 0));
+    *px = x;
+    *py = y;
+    *pb = b;
+}
+
+static void joystick_update(void)
+{
+    int x, y;
+    uint8_t b;
+    joystick_main(&x, &y, &b);
     coco_joystick(settings.joystick, x, y, b);
-    coco_joystick(1 - settings.joystick, 32, 32, 0);
+    coco_joystick(1 - settings.joystick, pad_position(s_gamepads[1].x), pad_position(s_gamepads[1].y),
+                  pad_buttons(&s_gamepads[1]));
+}
+
+static void gamepad(int pad, const emu_pad_t *p)
+{
+    s_gamepads[pad] = *p;
+    joystick_update();
 }
 
 static bool keypad_joystick(uint8_t usage, bool pressed)
@@ -870,12 +914,11 @@ static void status(emu_json_t *j, int section)
         add(text, sizeof(text), &n, "Letters by position, symbols as typed (US); Esc or Pause BREAK, Home CLEAR, "
             "Caps Lock SHIFT+0; F5 reset");
         emu_json_row(j, "Keyboard", text);
-        int x = s_mouse_x, y = s_mouse_y;
-        x = (s_pad & 0x04) ? 0 : (s_pad & 0x08) ? 63 : x;
-        y = (s_pad & 0x01) ? 0 : (s_pad & 0x02) ? 63 : y;
-        snprintf(text, sizeof(text), "The %s one: mouse, keypad (0, 5 button), F11 swaps; at %d, %d%s",
-                 settings.joystick ? "left" : "right", x, y,
-                 (s_mouse_buttons & 3) || (s_pad & 0x10) ? ", button down" : "");
+        int x, y;
+        uint8_t b;
+        joystick_main(&x, &y, &b);
+        snprintf(text, sizeof(text), "The %s one: mouse, keypad (0, 5 button), gamepad 0 (1: the other), F11 "
+                 "swaps; at %d, %d%s", settings.joystick ? "left" : "right", x, y, b ? ", button down" : "");
         emu_json_row(j, "Joystick", text);
         n = 0;
         add(text, sizeof(text), &n, "%s; .VHD hard disk at $FF80; .CAS tapes", coco_cart_path() ?
@@ -1021,6 +1064,7 @@ static const emu_machine_t machine = {
     .hid_key = hid_key,
     .hid_mouse = hid_mouse,
     .touchpad = touchpad,
+    .gamepad = gamepad,
     .choices = choices,
     .choice_count = CHOICES,
     .choice_names = choice_names,

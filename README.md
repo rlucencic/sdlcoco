@@ -181,6 +181,12 @@ arrows, Esc or Pause BREAK, Home CLEAR, Caps Lock SHIFT+0 (the CoCo's
 upper/lower case). Ctrl, Alt, F1 and F2 are the CoCo 3's CTRL, ALT, F1 and
 F2. F5 is the reset button.
 
+**Joystick**: the numeric keypad (8 4 6 2 and the diagonals, 5 or 0 the
+button) or the mouse, the right one; F11 switches to the left. A gamepad is
+that joystick too, its stick where it's pushed (the d-pad: the ends), a
+second one the other (A the button, B the CoCo 3's second; Start is ENTER,
+Back SPACE).
+
 ## How it works
 
 ```mermaid

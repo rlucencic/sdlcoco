@@ -6,7 +6,7 @@
 # The CoCo itself is esp32coco's (../esp32coco/components/coco, platform
 # independent), the runtime sdlemu's (../sdlemu), the 6809/6309
 # esp32emu's (../esp32emu): all four cloned side by side.
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.21)
 project(sdlcoco C)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -34,6 +34,7 @@ target_include_directories(sdlcoco PRIVATE
     "${ESP32COCO_DIR}/components/coco")
 sdlemu_add_cores(sdlcoco m6809 diskspace)
 target_link_libraries(sdlcoco PRIVATE sdlemu)
-target_compile_options(sdlcoco PRIVATE -Wall -Wextra -Wno-unused-parameter)
+sdlemu_runtime_dlls(sdlcoco)
+sdlemu_warnings(sdlcoco)
 
 install(TARGETS sdlcoco)

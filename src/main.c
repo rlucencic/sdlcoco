@@ -16,6 +16,7 @@
 #include <unistd.h>
 #include "emu/log.h"
 #include "emu/emu.h"
+#include "emu/net.h"
 #include "coco.h"
 #include "rom_store.h"
 #include "settings.h"
@@ -32,6 +33,68 @@ static bool s_started;
  * PSRAM: 512 KB of RAM (the CoCo 3's most; the CoCo 2 uses 64), the ROMs,
  * the picture.
  */
+/* ---- Deluxe RS-232 Pak (6551 ACIA at $FF68-$FF6B) over TCP 127.0.0.1:2330 ---- */
+static emu_socket_t s_ser_listen = EMU_NO_SOCKET;
+static emu_socket_t s_ser_client = EMU_NO_SOCKET;
+static bool s_ser_opened;
+
+static void serial_tx(uint8_t byte)
+{
+    if (s_ser_client != EMU_NO_SOCKET) {
+        (void)emu_net_send(s_ser_client, &byte, 1);
+    }
+}
+
+static void serial_poll(void)
+{
+    if (!s_ser_opened) {
+        s_ser_opened = true;
+        emu_socket_t fd = emu_net_listen(false, 2330, 1);
+        if (fd != EMU_NO_SOCKET) {
+            emu_net_nonblocking(fd);
+            s_ser_listen = fd;
+        }
+    }
+    if (s_ser_listen != EMU_NO_SOCKET && s_ser_client == EMU_NO_SOCKET) {
+        emu_socket_t c = emu_net_accept(s_ser_listen);
+        if (c != EMU_NO_SOCKET) {
+            emu_net_nonblocking(c);
+            s_ser_client = c;
+        }
+    }
+    if (s_ser_client != EMU_NO_SOCKET) {
+        uint8_t buf[64];
+        int n = emu_net_recv(s_ser_client, buf, sizeof(buf));
+        if (n == 0 || n == -1) {
+            emu_net_close(s_ser_client);
+            s_ser_client = EMU_NO_SOCKET;
+        } else {
+            for (int i = 0; i < n; i++) {
+                coco_serial_receive(buf[i]);
+            }
+        }
+    }
+}
+
+static void serial_close(void)
+{
+    if (s_ser_client != EMU_NO_SOCKET) {
+        emu_net_close(s_ser_client);
+        s_ser_client = EMU_NO_SOCKET;
+    }
+    if (s_ser_listen != EMU_NO_SOCKET) {
+        emu_net_close(s_ser_listen);
+        s_ser_listen = EMU_NO_SOCKET;
+    }
+    s_ser_opened = false;
+}
+
+static void run_frame(void)
+{
+    serial_poll();
+    coco_run_frame();
+}
+
 static void reserve_memory(void)
 {
     settings_load();
@@ -64,6 +127,7 @@ static bool start(void)
     s_cfg.model = settings.model;
     s_cfg.h6309 = settings.cpu == 1;
     s_cfg.mpi = settings.mpi != 0;
+    s_cfg.serial_tx = serial_tx;
     s_cfg.ram_kb = coco3 ? (settings.ram ? 512 : 128) : 64;
     s_cfg.monitor = settings.monitor;
     s_cfg.artifacts = settings.artifacts == 0 ? COCO_ARTIFACT_BLUE_RED
@@ -629,6 +693,7 @@ static void flush(void *arg)
 static void shutdown(void)
 {
     coco_media_flush();
+    serial_close();
 }
 
 static void every_second(void)
@@ -1074,7 +1139,7 @@ static const emu_machine_t machine = {
     .storage = storage,
     .start = start,
     .reset = coco_reset,
-    .run_frame = coco_run_frame,
+    .run_frame = run_frame,
     .screen_mode = screen_mode,
     .screen_signature = coco_screen_signature,
     .render_line = coco_render_line_rgb565,

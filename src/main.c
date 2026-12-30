@@ -846,6 +846,9 @@ static void sound_row(emu_json_t *j, const coco_chips_t *c)
     size_t n = 0;
     add(text, sizeof(text), &n, "%s%s; DAC %u of 63%s", c->sound_on ? "On, from " : "Off",
         c->sound_on ? sources[c->mux & 3] : "", c->dac, c->single_bit ? ", single bit high" : "");
+    if (c->orch90) {
+        add(text, sizeof(text), &n, ", Orchestra-90 stereo");
+    }
     if (c->hz) {
         add(text, sizeof(text), &n, "; about %u Hz, loudness %u%%", c->hz, c->loudness);
     } else if (c->loudness) {

@@ -63,6 +63,7 @@ static bool start(void)
     bool coco3 = settings.model == COCO_MODEL_3;
     s_cfg.model = settings.model;
     s_cfg.h6309 = settings.cpu == 1;
+    s_cfg.mpi = settings.mpi != 0;
     s_cfg.ram_kb = coco3 ? (settings.ram ? 512 : 128) : 64;
     s_cfg.monitor = settings.monitor;
     s_cfg.artifacts = settings.artifacts == 0 ? COCO_ARTIFACT_BLUE_RED
@@ -347,7 +348,9 @@ static const char *const ram_names_3[] = { "128 KB", "512 KB", "" };
 static const char *const monitor_names_2[] = { "TV, blue-red", "TV, red-blue", "No artifacts", "" };
 static const char *const monitor_names_3[] = { "RGB (CM-8)", "TV (composite)", "" };
 
-enum { CHOICE_MODEL, CHOICE_CPU, CHOICE_MEMORY, CHOICE_MONITOR, CHOICES };
+static const char *const mpi_names[] = { "Off", "On (slot 3 disk, 2 cart)", "" };
+
+enum { CHOICE_MODEL, CHOICE_CPU, CHOICE_MEMORY, CHOICE_MONITOR, CHOICE_MPI, CHOICES };
 
 static int model_get(void)
 {
@@ -412,11 +415,25 @@ static void monitor_set(int i)
     settings_save();
 }
 
+static int mpi_get(void)
+{
+    return settings.mpi ? 1 : 0;
+}
+
+static void mpi_set(int i)
+{
+    if (i == 0 || i == 1) {
+        settings.mpi = (uint8_t)i;
+        settings_save();
+    }
+}
+
 static const emu_choice_t choices[CHOICES] = {
     { "Model", model_names, model_get, model_set, false },
     { "CPU", cpu_names, cpu_get, cpu_set, false },
     { "Memory", ram_names_3, ram_get, ram_set, false },
     { "Monitor", monitor_names_3, monitor_get, monitor_set, true },
+    { "Multi-Pak", mpi_names, mpi_get, mpi_set, false },
 };
 
 /* The Memory and Monitor rows follow the model */

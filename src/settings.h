@@ -13,6 +13,7 @@ typedef struct {
     uint8_t artifacts;      /* CoCo 2: 0 blue-red, 1 red-blue, 2 none */
     uint8_t joystick;       /* the joystick the mouse, touch and keypad move: 0 right, 1 left */
     uint8_t tape_speed;     /* 1-8: frames a frame while a tape plays */
+    uint8_t mpi;            /* 0 single slot, 1 Multi-Pak Interface ($FF7F) */
 } settings_t;
 
 extern settings_t settings;

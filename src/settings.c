@@ -25,6 +25,7 @@ void settings_load(void)
     settings.artifacts = 0;
     settings.joystick = 0;
     settings.tape_speed = 4;
+    settings.mpi = 0;
 
     nvs_handle_t h;
     if (nvs_open(NAMESPACE, NVS_READONLY, &h) != ESP_OK) {
@@ -37,6 +38,7 @@ void settings_load(void)
     get(h, "artifacts", &settings.artifacts, 2);
     get(h, "joystick", &settings.joystick, 1);
     get(h, "tape_speed", &settings.tape_speed, 8);
+    get(h, "mpi", &settings.mpi, 1);
     if (settings.tape_speed == 0) {
         settings.tape_speed = 1;
     }
@@ -57,6 +59,7 @@ void settings_save(void)
     nvs_set_u8(h, "artifacts", settings.artifacts);
     nvs_set_u8(h, "joystick", settings.joystick);
     nvs_set_u8(h, "tape_speed", settings.tape_speed);
+    nvs_set_u8(h, "mpi", settings.mpi);
     nvs_commit(h);
     nvs_close(h);
 }
